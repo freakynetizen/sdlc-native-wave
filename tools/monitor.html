@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Session monitor</title>
+<style>
+:root{color-scheme:light;--accent:#1f5fae;--bg:#f6f7f8;--surface:#fff;--line:#dfe3e8;--strong:#7c8693;--text:#16191d;--muted:#59626d;--ok:#17693a;--danger:#b3261e;--tint:#e9f0f9}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:grid;grid-template:auto auto 1fr/320px 1fr;background:var(--bg);color:var(--text);font:14px/20px system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif}
+#simulated{grid-column:1/-1;background:#855200;color:#fff;padding:6px 24px}#simulated select{color:var(--text)}header{grid-row:2;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 24px;background:var(--surface);border-bottom:1px solid var(--line)}
+header strong{font-size:16px;margin-right:auto}
+nav{grid-row:3;overflow:auto;border-right:1px solid var(--line);background:var(--surface);padding:16px 12px}
+main{grid-row:3;overflow:auto;padding:24px;min-width:0}
+h1{font-size:20px;line-height:28px;margin:0;overflow-wrap:anywhere}
+h2{font-size:12px;line-height:16px;color:var(--muted);margin:20px 12px 6px}
+button,select,input[type=search]{font:inherit;color:inherit;min-height:32px;border:1px solid var(--strong);border-radius:6px;background:var(--surface);padding:4px 12px}
+input[type=search]{width:100%}
+button{cursor:pointer}button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav button{display:block;width:100%;text-align:left;border:0;padding:8px 12px;margin-bottom:2px}
+nav button:hover{background:var(--bg)}nav button[aria-current=true]{background:var(--tint)}
+nav button span{display:block}.title{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.muted{color:var(--muted);font-size:12px;line-height:16px}.live{color:var(--ok)}.error{color:var(--danger)}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:start;justify-content:space-between;max-width:900px;margin-bottom:20px}.head>div:first-child{flex:1 1 300px;min-width:0}
+.tools{display:flex;gap:8px;flex-wrap:wrap}.tools select{max-width:260px}
+.item{max-width:900px;margin:0 0 12px;content-visibility:auto;contain-intrinsic-size:auto 60px}
+.who{font-size:12px;line-height:16px;color:var(--muted);margin-bottom:2px}
+.text{white-space:pre-wrap;overflow-wrap:anywhere}
+.user{background:var(--tint);border-radius:6px;padding:10px 14px}
+details{border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+summary{cursor:pointer;padding:6px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+pre{margin:0;padding:10px 12px;border-top:1px solid var(--line);max-height:480px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/18px ui-monospace,Menlo,Consolas,monospace}
+img{max-width:100%;border:1px solid var(--line)}
+.steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;min-width:720px;list-style:none;margin:0;padding:0}
+.stepbox{overflow-x:auto;margin-bottom:20px}.steps li{border-top:3px solid var(--line);padding-top:8px;color:var(--muted)}.steps span{display:block}
+.steps .done{border-color:var(--ok);color:var(--text)}.steps .now{border-color:var(--accent);color:var(--text)}.steps .now span:first-child{font-weight:600}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:20px}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:6px 14px}.tabs [aria-selected=true]{border-color:var(--accent);font-weight:600}
+.rows{list-style:none;margin:0;padding:0}.rows li{padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.rows span{display:block}
+.docs{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}.docs>div{flex:1 1 220px;min-width:0}.docs>article{flex:999 1 440px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:24px}
+.docs>div button{display:block;width:100%;height:auto;text-align:left;border:0;background:none;padding:8px 12px;overflow-wrap:anywhere}.docs>div button:hover{background:var(--surface)}.docs>div button[aria-current=true]{background:var(--tint)}.docs button span{display:block}
+.docs h2{margin:0 12px 6px}iframe{width:100%;height:70vh;border:1px solid var(--line);border-radius:6px;background:#fff}
+.md{max-width:70ch;overflow-wrap:anywhere}.md h4{font-size:16px;line-height:24px;margin:20px 0 6px}.md h4.top{font-size:20px;line-height:28px;margin-top:0}.md p,.md ul,.md ol{margin:0 0 10px}.md .box{overflow-x:auto;margin-bottom:12px}
+.md table{border-collapse:collapse}.md th,.md td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}.md code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padding:1px 4px}.md pre{border:1px solid var(--line);margin-bottom:12px}.md pre code{background:none;padding:0}
+[hidden]{display:none!important}
+dialog{border:1px solid var(--line);border-radius:6px;padding:24px;width:min(440px,calc(100vw - 32px));color:inherit}dialog::backdrop{background:#0006}
+.add{display:flex;gap:8px;align-items:end;margin-top:12px}.add label{display:block;flex:1;min-height:0}.add input{font:inherit;display:block;width:100%;min-height:32px;border:1px solid var(--strong);border-radius:6px;padding:4px 8px}#viewers{list-style:none;margin:12px 0 0;padding:0}#viewers li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.figures{display:flex;flex-wrap:wrap;gap:16px 32px;margin:0 0 20px;max-width:900px}.figures dt{color:var(--muted);font-size:12px;line-height:16px}.figures dd{margin:0;font-size:18px;line-height:26px;font-weight:600;font-variant-numeric:tabular-nums}.figures small{display:block;font-size:12px;line-height:16px;font-weight:400;color:var(--muted)}
+.sum{max-width:900px}.sum h2{margin:24px 0 4px;font-size:14px;line-height:20px;color:var(--text)}.sum h2:first-child{margin-top:0}
+.count{border-collapse:collapse;margin:16px 0}.count th,.count td{padding:8px 24px 8px 0;border-bottom:1px solid var(--line);text-align:left}.count .n{text-align:right;font-variant-numeric:tabular-nums}.count tr:last-child td{font-weight:600}
+dialog label{display:flex;gap:10px;align-items:center;min-height:36px}dialog .tools{justify-content:flex-end;margin-top:16px}
+@media(max-width:760px){body{grid-template:auto auto minmax(120px,35dvh) 1fr/1fr}nav{border-right:0;border-bottom:1px solid var(--line)}main{grid-row:4;padding:16px}button,select,input[type=search]{min-height:44px}}
+</style>
+<div id="simulated" hidden>GIẢ LẬP, chỉ để thử nghiệm. Không ai phải đăng nhập. <label>Vào với vai <select id="user"></select></label></div>
+<header><strong>Session monitor</strong><button id="count-open">Số phiên dùng wave</button><button id="share-open">Chia sẻ</button><span id="who" class="muted"></span></header>
+<nav aria-label="Danh sách session"><input type="search" id="filter" placeholder="Tìm session" aria-label="Tìm session"><div id="list"></div></nav>
+<main id="main"><div id="view"></div></main>
+<dialog id="share" aria-labelledby="share-title">
+  <h1 id="share-title">Ai được xem các phiên wave của bạn?</h1>
+  <p>Người trong danh sách xem được mọi phiên dùng wave của bạn, cả phiên cũ và phiên sau này, cho tới khi bạn tắt. Phiên không dùng wave không được chia sẻ.</p>
+  <p>Mật khẩu và khóa được che tự động, nhưng có thể sót.</p>
+  <ul id="viewers"></ul>
+  <form id="addviewer" class="add"><label>Tên đăng nhập Windows<input id="new-id" required autocomplete="off" list="known"></label><datalist id="known"></datalist><button class="primary">Cho xem</button></form>
+  <p id="stop-note" class="muted">Tắt hết thì bản trên máy chủ bị xóa. Bản gốc trên máy của bạn vẫn còn.</p>
+  <p class="error" id="share-error" role="alert"></p>
+  <div class="tools"><button id="share-close">Đóng</button></div>
+</dialog>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+// Text only ever goes in as text: a transcript can hold any HTML.
+const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids); return n; };
+let simulate = false, users = [], me = "", sharedWith = [], owners = [], sessions = [], open = null, agent = "", next = 0, run = 0, shownList = "", shownCount = "";
+let tab = "sum", wave = "", progress = null, shownProgress = "", doc = "", shownDoc = "";
+const TABS = [["sum", "Đã làm gì"], ["chat", "Hội thoại"], ["docs", "Tài liệu"]];
+const nameOf = (id) => users.find((u) => u.id === id)?.name ?? id;
+
+async function api(path, o = {}) {
+  const r = await fetch(path, { ...o, headers: { "x-monitor": "1", ...(simulate && { "x-monitor-user": me }) } });
+  const v = await r.json().catch(() => ({ error: r.status === 401 ? "Windows chưa xác thực được tài khoản của bạn" : `Máy chủ trả lời lỗi ${r.status}` }));
+  if (!r.ok) throw Object.assign(Error(v.error), { status: r.status });
+  return v;
+}
+const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? "vừa xong" : m < 60 ? `${m} phút trước` : m < 1440 ? `${Math.round(m / 60)} giờ trước` : new Date(ms).toLocaleDateString("vi-VN"); };
+const project = (s) => s.cwd.split(/[\\/]/).filter(Boolean).pop() ?? "";
+
+function drawList() {
+  const q = $("filter").value.trim().toLowerCase();
+  const seen = sessions.filter((s) => `${s.title} ${s.cwd} ${s.branch} ${nameOf(s.owner)}`.toLowerCase().includes(q));
+  const group = (title, rows, empty) => [el("h2", "", title), ...(rows.length ? rows.map((s) => {
+    const state = s.live ? el("span", "live", "Đang hoạt động") : ago(s.updated);
+    const info = el("span", "muted", state, ` · ${s.mine ? "" : `${nameOf(s.owner)} · `}${project(s)}`);
+    if (s.live) state.style.display = "inline";
+    const b = el("button", "", el("span", "title", s.title), info);
+    b.dataset.key = s.key; b.title = s.title; b.setAttribute("aria-current", s.key === open);
+    b.onclick = () => show(s.key);
+    return b;
+  }) : [el("p", "muted", q ? "Không có kết quả." : empty)])];
+  const kids = [...group("Của tôi", seen.filter((s) => s.mine), simulate ? "Chưa có phiên nào dùng wave." : sharedWith.length ? "Chưa có phiên wave nào được gửi lên. Máy của bạn gửi khoảng một phút một lần." : "Khi bạn chia sẻ với ai đó, các phiên wave của bạn hiện ở đây."), ...group("Được chia sẻ với tôi", seen.filter((s) => !s.mine), "Chưa có phiên wave nào được chia sẻ với bạn.")];
+  const now = kids.map((k) => k.outerHTML).join("");
+  if (now === shownList) return;
+  shownList = now;
+  const focus = document.activeElement?.dataset?.key;
+  $("list").replaceChildren(...kids);
+  if (focus) [...$("list").querySelectorAll("button")].find((b) => b.dataset.key === focus)?.focus();
+}
+function message(text, cls = "muted") { $("view").replaceChildren(el("p", cls, text)); }
+
+function drawItem(i) {
+  const time = i.at ? ` · ${new Date(i.at).toLocaleTimeString("vi-VN")}` : "";
+  const fold = (title, text) => { const d = el("details", "item", el("summary", i.error ? "error" : "", title)); d.append(el("pre", "", text || "(trống)")); return d; };
+  if (i.kind === "tool") {
+    let hint = ""; try { const v = JSON.parse(i.text); hint = v.description ?? v.file_path ?? v.command ?? v.pattern ?? ""; } catch { /* the name alone will do */ }
+    return fold(`${i.name}${hint ? `: ${hint}` : ""}`, i.text);
+  }
+  if (i.kind === "result") return fold(i.error ? "Kết quả: lỗi" : `Kết quả: ${i.text.split("\n")[0].slice(0, 120) || "(trống)"}`, i.text);
+  if (i.kind === "thinking") return fold("Suy nghĩ", i.text);
+  if (i.kind === "context") return fold("Ngữ cảnh do hệ thống thêm", i.text);
+  if (i.kind === "image") { const img = el("img"); img.src = `data:${i.media};base64,${i.data}`; img.alt = "Hình trong session"; return el("div", "item", img); }
+  return el("div", `item ${i.kind}`, el("div", "who", (i.kind === "user" ? (agent ? "Yêu cầu" : "Người dùng") : agent ? "Subagent" : "Claude") + time), el("div", "text", i.text));
+}
+
+function drawHead() {
+  const s = sessions.find((x) => x.key === open), head = $("head");
+  if (!s || !head) return;
+  head.querySelector("h1").textContent = s.title;
+  head.querySelector(".muted").textContent = [s.mine ? "Của tôi" : `Của ${nameOf(s.owner)}, chỉ xem`, s.cwd, s.branch, `${s.messages} tin nhắn`, s.mine && (sharedWith.length ? `Đang chia sẻ với ${sharedWith.map(nameOf).join(", ")}` : "Riêng tư")].filter(Boolean).join(" · ");
+}
+function drawAgents(agents) {
+  const pick = $("agents"), now = JSON.stringify(agents);
+  if (!pick || pick.dataset.now === now) return;
+  pick.dataset.now = now; pick.hidden = !agents.length;
+  pick.replaceChildren(new Option("Session chính", ""), ...agents.map((a) => new Option(a.name, a.id)));
+  pick.value = agent;
+}
+
+/** Bold, code and links of one line of Markdown. A link shows its words: what it points at is on the owner's machine. */
+function inline(text) {
+  const out = [];
+  for (const part of text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").split(/(\*\*[^*]+\*\*|`[^`]+`)/)) {
+    if (part.startsWith("**") && part.length > 4) out.push(el("strong", "", part.slice(2, -2)));
+    else if (part.startsWith("`") && part.length > 2) out.push(el("code", "", part.slice(1, -1)));
+    else if (part) out.push(part);
+  }
+  return out;
+}
+/** Enough Markdown for the documents of a wave: headings, lists, tables, code, paragraphs. */
+function markdown(text) {
+  const box = el("div", "md"), lines = text.replace(/<!--[^]*?-->/g, "").split(/\r?\n/);
+  const cells = (l) => l.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+  for (let i = 0; i < lines.length;) {
+    const l = lines[i], item = /^\s*(?:[-*]|(\d+)\.)\s+/;
+    if (!l.trim() || /^-{3,}\s*$/.test(l)) i++;
+    else if (l.startsWith("```")) {
+      const code = []; for (i++; i < lines.length && !lines[i].startsWith("```"); i++) code.push(lines[i]);
+      i++; box.append(el("pre", "", el("code", "", code.join("\n"))));
+    } else if (/^#{1,6}\s/.test(l)) { box.append(el("h4", /^#\s/.test(l) ? "top" : "", ...inline(l.replace(/^#+\s+/, "")))); i++; }
+    else if (l.trim().startsWith("|") && /^\s*\|?[\s:|-]+\|?\s*$/.test(lines[i + 1] ?? "")) {
+      const table = el("table", "", el("tr", "", ...cells(l).map((c) => el("th", "", ...inline(c)))));
+      for (i += 2; i < lines.length && lines[i].trim().startsWith("|"); i++) table.append(el("tr", "", ...cells(lines[i]).map((c) => el("td", "", ...inline(c)))));
+      box.append(el("div", "box", table));
+    } else if (item.test(l)) {
+      const list = el(item.exec(l)[1] ? "ol" : "ul");
+      if (item.exec(l)[1]) list.start = Number(item.exec(l)[1]);
+      for (; i < lines.length && item.test(lines[i]); i++) { const li = el("li", "", ...inline(lines[i].replace(item, ""))); li.style.marginLeft = `${/^\s*/.exec(lines[i])[0].length * 8}px`; list.append(li); }
+      box.append(list);
+    } else {
+      const para = []; for (; i < lines.length && lines[i].trim() && !/^(#{1,6}\s|```|\s*\|)/.test(lines[i]) && !item.test(lines[i]); i++) para.push(lines[i]);
+      if (!para.length) para.push(lines[i++]);
+      box.append(el("p", "", ...inline(para.join(" "))));
+    }
+  }
+  return box;
+}
+
+const when = (at) => { const d = new Date(at); return !at ? "" : isNaN(d) ? at : d.toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }); };
+const n = (x) => x.toLocaleString("vi-VN"), span = (ms) => { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? `${n(h)} giờ ${m % 60} phút` : `${m} phút`; };
+const big = (x) => (x >= 1e6 ? `${(x / 1e6).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} triệu` : n(x));
+/** The figures above the tabs, and what was done, said between agents and learned in the first tab. */
+function drawStats(v) {
+  $("figures").hidden = !v;
+  if (!v) return $("tab-sum").replaceChildren(el("p", "muted", "Chưa có số liệu."));
+  const k = v.tokens, cell = (name, value, note) => el("div", "", el("dt", "", name), el("dd", "", value, el("small", "", note)));
+  $("figures").replaceChildren(
+    cell("Thời gian làm", span(v.worked), `từ đầu đến cuối ${span(v.worked + v.waited)}`), cell("Chờ người trả lời", span(v.waited), "không tính vào thời gian làm"),
+    cell("Prompt", n(v.prompts), "người dùng gửi"), cell("Token", big(k.input + k.cacheWrite + k.cacheRead + k.output), `viết ra ${big(k.output)}, đọc lại từ bộ nhớ đệm ${big(k.cacheRead)}`), cell("Agent phụ", n(v.agents), `${n(v.talked)} lượt trao đổi`));
+  const part = (title, rows, none) => [el("h2", "", title), rows.length ? el("ul", "rows", ...rows.map((r) => el("li", "", ...r))) : el("p", "muted", none)];
+  $("tab-sum").replaceChildren(el("div", "sum",
+    ...part("Đã yêu cầu", v.asks.map((a) => [el("span", "muted", when(a.at)), a.text]), "Không có."),
+    ...part(`File đã sửa (${n(v.files.length)})`, v.files.map((f) => [f]), "Không có."),
+    ...part(`Agent trao đổi (${n(v.talked)} lượt)`, v.talks.map((t) => [el("span", "muted", `${when(t.at)} · ${t.from} gửi ${t.to}`), t.text]), "Claude làm một mình."),
+    ...(v.talked > v.talks.length ? [el("p", "muted", `Chỉ hiện ${n(v.talks.length)} lượt đầu.`)] : []),
+    ...part("Bài học", v.lessons.map((l) => [l.text]), "Chưa có. Bài học được ghi khi wave kết thúc.")));
+}
+/** The page before a session is picked: how many sessions used a wave, per person. */
+function drawCount() {
+  if (open) return;
+  const row = (name, rows) => el("tr", "", el("td", "", name), el("td", "n", n(rows.length)), el("td", "n", n(new Set(rows.flatMap((s) => s.waves.map((w) => `${s.owner}/${w}`))).size)));
+  const table = el("table", "count", el("tr", "", el("th", "", "Người"), el("th", "n", "Phiên"), el("th", "n", "Wave")), ...owners.map((o) => row(`${nameOf(o)}${o === me ? " (bạn)" : ""}`, sessions.filter((s) => s.owner === o))), row("Tổng", sessions));
+  const now = owners.length ? table.outerHTML : "none";
+  if (now === shownCount && $("view").querySelector(".counted")) return;
+  shownCount = now;
+  $("view").replaceChildren(el("div", "counted", el("h1", "", "Số phiên dùng wave"), el("p", "muted", "Của bạn và những người đã chia sẻ với bạn."), owners.length ? table : el("p", "", "Chưa có ai chia sẻ với bạn.")));
+}
+function drawProgress() {
+  const p = progress, now = JSON.stringify(p);
+  if (now === shownProgress) return;
+  shownProgress = now;
+  drawStats(p.stats);
+  $("steps").hidden = !p.wave;
+  if (p.wave) $("steps").replaceChildren(el("ol", "steps", ...p.wave.steps.map((s) => { const li = el("li", s.state, el("span", "", s.name), el("span", "muted", s.note)); if (s.state === "now") li.setAttribute("aria-current", "step"); return li; })));
+  const pick = $("waves"); pick.hidden = p.waves.length < 2;
+  pick.replaceChildren(...p.waves.map((w) => new Option(`Wave: ${w}`, w))); if (p.wave) pick.value = p.wave.slug;
+
+  const list = [];
+  if (p.docs.length) list.push(el("h2", "", "Tài liệu"), ...p.docs.map((d) => { const b = el("button", "", el("span", "", d.name), el("span", "muted", `${d.label} · ${ago(d.updated)}`)); b.dataset.doc = d.id; b.onclick = () => { doc = d.id; openDoc(); }; return b; }));
+  if (p.artifacts.length) {
+    const links = el("ul", "rows", ...p.artifacts.map((a) => { const link = el("a", "", a.title); link.href = a.url; link.target = "_blank"; link.rel = "noreferrer"; return el("li", "", link); }));
+    links.style.margin = "0 12px"; const h = el("h2", "", "Artifact đã đăng"); h.style.marginTop = p.docs.length ? "20px" : "0";
+    const note = el("p", "muted", "Mở trên claude.ai, theo quyền xem của artifact đó."); note.style.margin = "8px 12px";
+    list.push(h, links, note);
+  }
+  $("doclist").replaceChildren(...list); $("docpage").hidden = !p.docs.length; $("nodocs").hidden = !!list.length;
+  if (!p.docs.some((d) => d.id === doc)) doc = p.docs[0]?.id ?? "";
+  if (tab === "docs") openDoc();
+}
+async function openDoc() {
+  for (const b of $("doclist").querySelectorAll("button")) b.setAttribute("aria-current", b.dataset.doc === doc);
+  const d = progress?.docs.find((x) => x.id === doc), key = open, want = d && `${d.id} ${d.updated}`;
+  if (!d || want === shownDoc) return;
+  shownDoc = want;
+  try {
+    const v = await api(`/api/doc?${new URLSearchParams({ key, id: d.id })}`);
+    if (key !== open || shownDoc !== want) return;
+    let body;
+    if (v.kind === "html") {
+      // The page runs its own script, but shut in: no access to the monitor, its data or the network.
+      body = el("iframe"); body.setAttribute("sandbox", "allow-scripts"); body.title = v.name; body.srcdoc = v.text;
+    } else body = v.kind === "markdown" ? markdown(v.text) : el("div", "text", v.text);
+    const head = el("div", "muted", `${v.name} · cập nhật ${when(v.updated)}`); head.style.marginBottom = "16px";
+    $("docpage").replaceChildren(head, body);
+  } catch (e) { if (key === open && shownDoc === want) { shownDoc = ""; $("docpage").replaceChildren(el("p", "error", `Không mở được tài liệu: ${e.message}`)); } }
+}
+function pickTab(id) {
+  tab = id;
+  for (const [t] of TABS) { const b = $(`pick-${t}`); b.setAttribute("aria-selected", t === id); b.tabIndex = t === id ? 0 : -1; $(`tab-${t}`).hidden = t !== id; }
+  $("agents").hidden = id !== "chat" || $("agents").options.length < 2;
+  if (id === "docs") openDoc();
+  load(++run);
+}
+
+function show(key, sub = "") {
+  open = key; agent = sub; next = 0; run++; wave = ""; progress = null; shownProgress = ""; doc = ""; shownDoc = "";
+  history.replaceState(null, "", key ? "#" + encodeURIComponent(key) : location.pathname);
+  drawList();
+  if (!key) return drawCount();
+  const s = sessions.find((x) => x.key === key), tools = el("div", "tools"), pick = el("select"), waves = el("select");
+  pick.id = "agents"; pick.hidden = true; pick.setAttribute("aria-label", "Session chính hoặc subagent"); pick.onchange = () => show(key, pick.value);
+  waves.id = "waves"; waves.hidden = true; waves.setAttribute("aria-label", "Chọn wave"); waves.onchange = () => { wave = waves.value; load(++run); };
+  tools.append(waves, pick);
+  const head = el("div", "head", el("div", "", el("h1"), el("div", "muted")), tools), steps = el("div", "stepbox"), figures = el("dl", "figures"), bar = el("div", "tabs"), note = el("p", "error");
+  head.id = "head"; steps.id = "steps"; steps.hidden = true; figures.id = "figures"; figures.hidden = true; note.id = "note"; note.setAttribute("role", "status"); bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", "Nội dung session");
+  const panels = TABS.map(([id, name], i) => {
+    const b = el("button", "", name), panel = el("div");
+    b.id = `pick-${id}`; b.setAttribute("role", "tab"); b.setAttribute("aria-controls", `tab-${id}`); b.onclick = () => pickTab(id);
+    b.onkeydown = (e) => { const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (step) { const to = TABS[(i + step + TABS.length) % TABS.length][0]; pickTab(to); $(`pick-${to}`).focus(); } };
+    panel.id = `tab-${id}`; panel.setAttribute("role", "tabpanel"); panel.setAttribute("aria-labelledby", b.id);
+    bar.append(b); return panel;
+  });
+  const [, chat, docs] = panels, list = el("div"), page = el("article"), none = el("p", "muted", "Chưa có tài liệu nào. Tab này hiện tài liệu của wave, file .md, .html, .txt, .csv mà session ghi bằng công cụ Write hoặc Edit, và artifact đã đăng.");
+  list.id = "doclist"; page.id = "docpage"; page.hidden = true; none.id = "nodocs"; none.hidden = true; docs.append(none, el("div", "docs", list, page)); chat.append(Object.assign(el("div"), { id: "log" }));
+  $("view").replaceChildren(head, steps, figures, bar, note, ...panels);
+  drawHead(); $("main").scrollTop = 0; pickTab(sub ? "chat" : "sum");
+}
+/** Fetches what is new for the open tab, then again two seconds later, until another session is opened. */
+async function load(mine) {
+  try {
+    const p = await api(`/api/progress?${new URLSearchParams({ key: open, wave })}`);
+    if (mine !== run) return;
+    progress = p; drawProgress();
+    for (let more = tab === "chat"; more;) {
+      const first = !next, v = await api(`/api/session?${new URLSearchParams({ key: open, agent, from: next })}`);
+      if (mine !== run) return;
+      const main = $("main"), end = main.scrollHeight - main.scrollTop - main.clientHeight < 80;
+      if (v.reset) $("log").replaceChildren();
+      $("log").append(...v.items.map(drawItem));
+      drawAgents(v.agents);
+      next = v.next; more = v.more;
+      if (tab === "chat" && v.items.length && (first ? sessions.find((s) => s.key === open)?.live : end)) main.scrollTop = main.scrollHeight;
+    }
+    $("note").textContent = "";
+  } catch (e) {
+    if (mine !== run) return;
+    // Sharing ended: what was already on the screen goes too.
+    if (e.status === 404) { const key = open; show(null); message("Session này không còn, hoặc chủ session đã thu hồi quyền xem.", "error"); sessions = sessions.filter((s) => s.key !== key); drawList(); return; }
+    $("note").textContent = `Mất kết nối, đang thử lại: ${e.message}`;
+  }
+  setTimeout(() => mine === run && load(mine), 2000);
+}
+
+async function refresh() {
+  const who = me;
+  try {
+    const got = await api("/api/sessions");
+    if (who !== me) return;
+    owners = got.owners; sessions = got.sessions; drawList(); drawHead(); drawCount();
+  } catch (e) { if (who === me && !open) message(`Không tải được danh sách: ${e.message}`, "error"); }
+}
+
+function drawViewers() {
+  $("viewers").replaceChildren(...(sharedWith.length ? sharedWith.map((id) => { const b = el("button", "", "Tắt"); b.setAttribute("aria-label", `Tắt chia sẻ với ${nameOf(id)}`); b.onclick = () => setShare(id, "DELETE"); return el("li", "", nameOf(id), b); }) : [el("li", "muted", "Chưa chia sẻ với ai.")]));
+  $("known").replaceChildren(...users.filter((u) => u.id !== me && !sharedWith.includes(u.id)).map((u) => new Option(u.name, u.id)));
+}
+async function setShare(user, method) {
+  $("share-error").textContent = "";
+  try { sharedWith = (await api(`/api/share?${new URLSearchParams({ user })}`, { method })).sharedWith; drawViewers(); await refresh(); return true; } catch (e) { $("share-error").textContent = `Chưa lưu được: ${e.message}`; return false; }
+}
+$("share-open").onclick = async () => { $("share-error").textContent = ""; try { await signIn(); } catch (e) { $("share-error").textContent = e.message; } drawViewers(); $("share").showModal(); };
+$("share-close").onclick = () => $("share").close();
+$("addviewer").onsubmit = async (e) => { e.preventDefault(); if (await setShare($("new-id").value, "PUT")) $("addviewer").reset(); };
+$("count-open").onclick = () => show(null);
+$("filter").oninput = drawList;
+$("user").onchange = async () => { sessionStorage.setItem("user", $("user").value); sessions = []; owners = []; shownCount = ""; show(null); await signIn(); await refresh(); };
+
+/** Says who came in. The server decides that; only a simulation lets the tab choose. */
+async function signIn() {
+  const who = await api("/api/me");
+  simulate = who.simulate; users = who.users; $("simulated").hidden = !simulate;
+  if (simulate) {
+    me = users.find((u) => u.id === sessionStorage.getItem("user"))?.id ?? users[0].id;
+    $("user").replaceChildren(...users.map((u) => new Option(u.name, u.id))); $("user").value = me;
+  } else me = who.me;
+  sharedWith = simulate ? (await api("/api/me")).sharedWith : who.sharedWith;
+  $("who").textContent = nameOf(me) === me ? me : `${nameOf(me)} (${me})`;
+}
+(async () => {
+  try { await signIn(); } catch (e) { return message(`Không vào được monitor: ${e.message}`, "error"); }
+  let key = null; try { key = decodeURIComponent(location.hash.slice(1)); } catch { /* a broken link opens the list */ }
+  await refresh(); show(key || null);
+  setInterval(refresh, 5000);
+})();
+</script>
+</html>

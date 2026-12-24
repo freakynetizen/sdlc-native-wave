@@ -33,6 +33,8 @@
   "scripts": {
     "build": "tsx tools/build.ts",
     "lint": "tsc --noEmit && tsx tools/lint.ts dist/solo/.claude solo && tsx tools/lint.ts dist/enterprise/.claude enterprise",
+    "monitor": "tsx tools/monitor.ts --simulate",
+    "monitor:pack": "tsx tools/monitor-pack.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "prepack": "npm run build && npm run lint && npm test"
   },
