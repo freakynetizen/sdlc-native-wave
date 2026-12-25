@@ -173,6 +173,7 @@ async function share(t: Target, projects: string, given: string | undefined, yes
     const n = scan(projects).filter((s) => wavesOf(s.id, s.meta.cwd).length).length;
     console.log(`\n${line(name)} sẽ xem được MỌI phiên dùng wave của bạn: ${n} phiên đã có trên máy này và các phiên sau này, cho tới khi bạn tắt.`);
     console.log("Gồm tin nhắn, lệnh, kết quả lệnh, tài liệu và số liệu. Mật khẩu và khóa được che tự động, nhưng có thể sót. Hình không được gửi.");
+    console.log("Phiên đã gửi vẫn xem được khi bạn xóa nó trên máy này. Muốn xóa trên máy chủ, hãy tắt chia sẻ với tất cả mọi người.");
     if (!yes) {
       if (!io) throw new Failed(`Chưa chia sẻ. Nếu đồng ý, chạy lại: session-monitor share ${line(name)} --yes`);
       if (!/^(c|co|có|y|yes)$/i.test((await io.question("Đồng ý chia sẻ? Gõ C rồi Enter: ")).trim().normalize("NFC"))) return console.log("Không chia sẻ gì.");
@@ -183,8 +184,9 @@ async function share(t: Target, projects: string, given: string | undefined, yes
   } finally { io?.close(); }
 }
 
-function command(t: Target, projects: string, [what = "count", arg, ...more]: string[], yes: boolean): Promise<void> | void {
-  if (more.length || !["count", "show", "share", "stop"].includes(what)) throw new Failed(HELP);
+function command(t: Target, projects: string, [what = "count", ...rest]: string[], yes: boolean): Promise<void> | void {
+  const arg = rest.join(" ") || undefined; // a sign-in name may have spaces
+  if ((rest.length > 1 && !["share", "stop"].includes(what)) || !["count", "show", "share", "stop"].includes(what)) throw new Failed(HELP);
   if (what === "share") return share(t, projects, arg, yes);
   if (what === "stop") {
     if (!arg) throw new Failed(HELP);

@@ -4,6 +4,7 @@ import * as fs from "node:fs";
 import * as http from "node:http";
 import * as path from "node:path";
 import { after, test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { configOf, createMonitor, type Config } from "../tools/monitor.js";
 import { pack } from "../tools/monitor-pack.js";
 import { cleanLine, redact, redactDoc, redactIn } from "../tools/monitor-redact.js";
@@ -225,6 +226,12 @@ test("another website cannot use the sign-in of the browser", async () => {
 test("sharing takes a sign-in name with or without the domain, and nothing else", async () => {
   const { ask } = await behindIis(), put = (name: string) => ask(AN, "PUT", `/api/share?user=${encodeURIComponent(name)}`);
   assert.deepEqual((await put(" COMPANY\\Binh ")).body, { sharedWith: ["binh"] });
+  // Windows allows a space in it, for the owner as well as for the viewer.
+  const spaced = "company\\Lê Văn";
+  assert.deepEqual((await put("Lê Văn")).body.sharedWith, ["binh", "lê văn"]);
+  await ask(spaced, "PUT", "/api/share?user=an");
+  assert.deepEqual((await ask(spaced, "GET", "/api/me")).body.sharedWith, ["an"], "said to be shared, and is");
+  assert.deepEqual((await ask(AN, "GET", "/api/sessions")).body.owners, ["an", "lê văn"]);
   for (const bad of ["", "../x", "other\\x", "a/b", "x.", "an"]) assert.equal((await put(bad)).status, 400, bad);
   assert.equal((await ask(AN, "PUT", "/api/user", { id: "x", role: "manager" })).status, 404, "nobody manages people any more");
 });
@@ -286,7 +293,7 @@ test("the sending tool brings wave sessions over with secrets hidden, and stops 
     let out = ""; p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (out += d)); p.on("close", (code) => ok({ code, out }));
   });
   const cli = (as: string, ...args: string[]) => run(["tools/monitor-share.ts", "--server", t.server, "--as", as, "--projects", projects, ...args]);
-  const sync = () => run(["--input-type=module", "-e", `import { sync } from ${JSON.stringify(path.resolve("tools/monitor-share.ts"))}; process.stdout.write(String(sync(${JSON.stringify(t)}, ${JSON.stringify(projects)})));`]);
+  const sync = () => run(["--input-type=module", "-e", `import { sync } from ${JSON.stringify(pathToFileURL(path.resolve("tools/monitor-share.ts")).href)}; process.stdout.write(String(sync(${JSON.stringify(t)}, ${JSON.stringify(projects)})));`]);
 
   assert.equal((await sync()).out, "0", "nothing goes before sharing is on");
   const asked = await cli("b", "share", "c");
@@ -334,12 +341,18 @@ test("passwords, tokens and keys are hidden, ordinary text stays", () => {
   for (const [text, secret] of [
     ["password=hunter2x", "hunter2x"], ['DB_PASSWORD="a b\\"c d"', "c d"], ["mật khẩu là Abc@123", "Abc@123"], ["Mật khẩu của máy in là Abc@123", "Abc@123"], ["Mật khẩu: abcdef", "abcdef"], ["Mật khẩu:\nAbc12345", "Abc12345"], ["**Mật khẩu:** abc", "abc"], ["pass: 123456", "123456"], ["mk: abc123", "abc123"],
     ["token abc123def", "abc123def"], ["| Mật khẩu | Abc12345 |", "Abc12345"], ['{"token":"abc","x":1}', "abc"], ['{\\"password\\":\\"abc def\\"}', "abc def"], ["postgres://u:s3cr3t@host/db", "s3cr3t"], ["Authorization: Bearer abcdefghijklmnop", "abcdefgh"], ["Cookie: sid=abc; b=c", "sid=abc"],
-    ["curl -u an:matkhau http://x", "matkhau"], ["mysql -u root -phunter2 db", "hunter2"], ["--password hunter", "hunter"], ["sshpass -p abc ssh x", "abc"], ["key ghp_abcdefghijklmnopqrstuv", "ghp_"], ["sk-ant-api03-abcdefghijklmnop", "sk-ant"], ["apiKey: 'zzz'", "zzz"], ["AWS_SECRET_ACCESS_KEY=abcd/efg", "abcd"], ["Server=x;Password=abc;Database=y", "abc"],
+    ["curl -u an:matkhau http://x", "matkhau"], ["mysql -u root -phunter2 db", "hunter2"], ["--password hunter", "hunter"], ["--file-password hunter", "hunter"], ["sshpass -p abc ssh x", "abc"], ["key ghp_abcdefghijklmnopqrstuv", "ghp_"], ["sk-ant-api03-abcdefghijklmnop", "sk-ant"], ["apiKey: 'zzz'", "zzz"], ["AWS_SECRET_ACCESS_KEY=abcd/efg", "abcd"], ["Server=x;Password=abc;Database=y", "abc"],
+    ["<password>abc</password>", "abc"], ['<add key="Password" value="abc" />', "abc"], ['<add value="abc" key="SmtpPassword"/>', "abc"], ["DB_PASSWORD_PROD=abc", "abc"], ["JWT_SECRET_V2=abc", "abc"], ["dbPasswordProd = 'abc'", "abc"],
+    ["password: |\n  abc\n  def\nnext: 1", "def"], ["     3\tpassword: |\n     4\t  abc\n     5\tnext: 1", "abc"], ["passwords:\n  - abc\n  - def", "def"], ["- name: DB_PASSWORD\n  value: abc", "abc"], ['{"name": "DB_PASSWORD", "value": "abc"}', "abc"], ['{"passwords": ["abc", "def"]}', "def"], ['{"password": 12345678}', "12345678"],
+    // In two parts, so that nobody's scanner takes an invented one for real.
+    ["sk_" + "live_abcdefghijklmnop1234", "abcdefgh"], ["GOC" + "SPX-abcdefghijklmnop_1234", "abcdefgh"], ["123456789:" + "AAabcdefghijklmnopqrstuvwxyz1234567", "abcdefgh"], ["https://hooks.slack" + ".com/services/T000/B000/abcXYZ", "abcXYZ"], ["https://x.example/a?sv=1&sig=abc%2Fdef&se=2", "abc%2F"],
+    ["net user an abcxyz /add", "abcxyz"], ['ConvertTo-SecureString "abc" -AsPlainText -Force', "abc"], ["redis-cli -h x -a abc ping", "abc"], ["docker login -u an -p abc", "abc"], ["Mật khẩu mới của máy in: Abc123", "Abc123"],
     ["-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----", "MIIE"],
   ] as const) { assert.ok(!redact(text).includes(secret), `${text} -> ${redact(text)}`); assert.match(redact(text), /\[đã che\]/); assert.equal(redact(redact(text)), redact(text), "twice is the same"); }
-  for (const text of ["output_tokens: 154521", "token: 1500", "if (token === expected) {", "PASS: true", "12 passed", "password: string", "password: process.env.DB_PASS", "TOKEN=${TOKEN}", "quên mật khẩu thì bấm nút", "docker -u 1000:1000", "PASS tests/a.test.ts", "task-brief-something-long"]) assert.equal(redact(text), text);
+  for (const text of ["output_tokens: 154521", "token: 1500", "if (token === expected) {", "PASS: true", "12 passed", "password: string", "password: process.env.DB_PASS", "TOKEN=${TOKEN}", "quên mật khẩu thì bấm nút", "docker -u 1000:1000", "date -u +%H:%M:%S", "token_usage: 1500 in", "passwordLabel: 'Mật khẩu'", "next:\n  - abc", "net user an /delete", "PASS tests/a.test.ts", "task-brief-something-long"]) assert.equal(redact(text), text);
   assert.deepEqual(redactIn({ password: "x", a: [{ command: "TOKEN=abc ls", n: 1 }] }), { password: "[đã che]", a: [{ command: "TOKEN=[đã che] ls", n: 1 }] });
   assert.equal(redactDoc("<script>f({ password: state.pw, token: 'abc' })</script>", "html"), "<script>f({ password: state.pw, token: '[đã che]' })</script>", "a prototype keeps working");
+  assert.deepEqual(redactIn({ env: [{ name: "DB_PASSWORD", value: "abc" }, { name: "PORT", value: "80" }], passwords: ["abc"], password: 12345678, max_tokens: 500 }), { env: [{ name: "DB_PASSWORD", value: "[đã che]" }, { name: "PORT", value: "80" }], passwords: ["[đã che]"], password: "[đã che]", max_tokens: 500 });
   const picture = { type: "image", source: { type: "base64", media_type: "image/png", data: "PIXELS" } };
   assert.ok(!cleanLine(row("user", [picture, { type: "tool_result", tool_use_id: "1", content: [picture] }]))!.includes("PIXELS"), "a picture cannot be checked, so it stays");
 });

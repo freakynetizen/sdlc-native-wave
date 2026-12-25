@@ -52,7 +52,8 @@ function writeJson(file: string, value: unknown): void {
   fs.writeFileSync(file + ".tmp", JSON.stringify(value, null, 2) + "\n", { mode: 0o600 });
   fs.renameSync(file + ".tmp", file);
 }
-const USER_ID = /^[\p{L}\p{N}_](?:[\p{L}\p{N}._-]{0,62}[\p{L}\p{N}_-])?$/u, SESSION_ID = /^[\w-]{1,80}$/, AGENT = /^(?:[\w-]{1,80}\/){0,4}[\w-]{1,120}\.jsonl$/;
+/** What Windows allows in a sign-in name, spaces too. It is also the name of a folder here. */
+const USER_ID = /^(?! )[^\p{Cc}"/\\[\]:;|=,+*?<>@]{1,64}(?<![ .])$/u, SESSION_ID = /^[\w-]{1,80}$/, AGENT = /^(?:[\w-]{1,80}\/){0,4}[\w-]{1,120}\.jsonl$/;
 const sha = (s: string): string => createHash("sha256").update(s).digest("hex");
 
 /** Files are read each time, so a change counts at once. A broken file throws: nothing is shown and nothing is overwritten. */
@@ -132,7 +133,9 @@ function loginOf(req: http.IncomingMessage, c: Config): string {
   try { login = decodeURIComponent(header(req, "x-monitor-login")); } catch { /* stays empty: refused below */ }
   const [domain, name, ...rest] = login.split("\\");
   if (!name || rest.length || domain!.toLowerCase() !== c.domain.toLowerCase()) throw new HttpError(403, `Tài khoản ${login || "này"} không thuộc domain ${c.domain}`);
-  return name.toLowerCase();
+  const id = name.normalize("NFC").toLowerCase();
+  if (!USER_ID.test(id)) throw new HttpError(403, `Monitor không dùng được tên đăng nhập ${name}`); // rather than take a share and lose it
+  return id;
 }
 
 // ---- server ----

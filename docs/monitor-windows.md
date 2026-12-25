@@ -78,6 +78,7 @@ Trong Claude Code, gõ dấu `!` trước lệnh, ví dụ `! session-monitor`. 
 - Người đó xem được **mọi** phiên dùng wave của bạn, cả phiên cũ còn trên máy và phiên sau này, cho tới khi bạn tắt. Phiên không dùng wave không được gửi đi.
 - Phần mới tự gửi lên khoảng một phút một lần khi máy bạn đang bật.
 - **Mật khẩu, token và khóa được che ngay trên máy bạn, trước khi gửi.** Việc che có thể sót, nhất là mật khẩu viết lẫn trong câu. Dữ liệu khách hàng không được che. Hình không được gửi, vì không che được.
+- **Xóa phiên trên máy bạn không xóa bản đã gửi.** Claude Code cũng tự xóa phiên cũ trên máy sau một thời gian. Trong cả hai trường hợp, người được chia sẻ vẫn xem được bản trên máy chủ. Muốn xóa ở đó, hãy tắt chia sẻ với tất cả mọi người, rồi bật lại nếu cần. Khi bật lại, chỉ phiên còn trên máy được gửi.
 
 **Ngừng chia sẻ:** bấm **Chia sẻ** trên trang monitor rồi bấm **Tắt**, hoặc dùng `session-monitor stop <tên>`. Khi không còn ai được xem, bản trên máy chủ bị xóa. Bản gốc trên máy bạn vẫn còn.
 
